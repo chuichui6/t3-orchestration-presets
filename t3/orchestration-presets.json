@@ -34,5 +34,23 @@
     "Single-Agent Lock mode to temporarily stop subagent delegation without editing AGENTS.md",
     "Hidden policy injection with live preview; chat bubbles and Up-arrow history stay spotless"
   ],
+  "screenshots": [
+    {
+      "src": "https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/media/panel-en.webp",
+      "alt": "Orchestration Presets popover in English showing mode switch, parallel worker cap, and Lead/Plan/Build role selectors"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/media/rules-preview-en.webp",
+      "alt": "Advanced routing rules, restricted model list, extra routing note, and live injected policy preview in English"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/media/panel-zh.webp",
+      "alt": "Orchestration Presets popover switched to Simplified Chinese with one-click EN/中文 language toggle"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/media/rules-preview-zh.webp",
+      "alt": "Advanced routing rules and live injected policy preview in Simplified Chinese"
+    }
+  ],
   "updatedAt": "2026-12-31"
 }

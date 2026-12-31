@@ -26,6 +26,18 @@ Official T3 Code already lets agents delegate tasks across providers (`delegate_
 
 ---
 
+## Screenshots / 界面预览
+
+| Orchestration Panel (EN) | Rules & Live Policy Preview (EN) |
+| :---: | :---: |
+| ![Orchestration Panel EN](./media/panel-en.webp) | ![Rules and Policy Preview EN](./media/rules-preview-en.webp) |
+
+| 编排面板（中文） | 规则护栏与策略实时预览（中文） |
+| :---: | :---: |
+| ![编排面板 中文](./media/panel-zh.webp) | ![规则与预览 中文](./media/rules-preview-zh.webp) |
+
+---
+
 ## Install in Official T3 Code / 安装方法
 
 ### Option 1: Via `t3extensions` CLI (Recommended)
