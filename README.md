@@ -1,5 +1,9 @@
 # T3 Orchestration Presets
 
+<p align="center">
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
+</p>
+
 > **Pure-frontend multi-model orchestration presets, role routing, and parallel worker controls for official [T3 Code](https://github.com/pingdotgg/t3code).**
 >
 > **Zero companion server · Zero backend fork · Works out of the box on Windows, macOS, and Linux.**
