@@ -1,0 +1,16 @@
+{
+  "name": "t3-orchestration-presets",
+  "version": "0.1.0",
+  "description": "Pure-frontend multi-model orchestration presets, role routing, and parallel worker controls for official T3 Code. Zero companion server required.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build:frontend": "node scripts/build-frontend.mjs",
+    "package:release": "node scripts/package-release.mjs",
+    "test": "node --test overlay/test/*.test.ts",
+    "check:patches": "node overlay/apply-patches.mjs --check"
+  }
+}
