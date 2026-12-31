@@ -6,7 +6,7 @@
   "description": "A pure-frontend multi-model orchestration manager for official T3 Code with zero companion server or backend changes. Save and switch named presets that assign different enabled providers and models to Lead, Plan, Build, and optional post-execution Review roles, cap parallel delegated workers (1-5), set restricted models to avoid auto-delegating to, or toggle Single-Agent Lock to prevent subagent delegation. Outgoing prompts automatically include a compact orchestration policy that stays hidden in chat bubbles and prompt history recall.",
   "author": {
     "name": "chuichui6",
-    "handle": "chuichui6",
+    "handle": "@chuichui6",
     "url": "https://github.com/chuichui6"
   },
   "repo": "https://github.com/chuichui6/t3-orchestration-presets",
