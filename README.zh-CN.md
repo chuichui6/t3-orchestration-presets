@@ -46,12 +46,11 @@
 
 ### 方式一：通过 `t3extensions` CLI 一键安装（推荐）
 
-```bash
-# 通过清单直链安装（立即可用）
-npx t3extensions install https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/t3/orchestration-presets.json
+已正式收录至 [t3extensions.com/chuichui6/orchestration-presets](https://t3extensions.com/chuichui6/orchestration-presets)：
 
-# 或待 t3extensions.com 收录合并后，直接使用短名称安装：
-# npx t3extensions install @chuichui6/orchestration-presets
+```bash
+# 一行短命令直接安装
+npx t3extensions install @chuichui6/orchestration-presets
 
 # 查看安装目录路径
 npx t3extensions path

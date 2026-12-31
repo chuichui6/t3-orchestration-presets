@@ -46,8 +46,10 @@ Official T3 Code already lets agents delegate tasks across providers (`delegate_
 
 ### Option 1: Via `t3extensions` CLI (Recommended)
 
+Listed on [t3extensions.com/chuichui6/orchestration-presets](https://t3extensions.com/chuichui6/orchestration-presets):
+
 ```bash
-npx t3extensions install https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/t3/orchestration-presets.json
+npx t3extensions install @chuichui6/orchestration-presets
 npx t3extensions path
 ```
 
