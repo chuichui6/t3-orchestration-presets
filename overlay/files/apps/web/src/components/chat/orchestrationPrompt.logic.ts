@@ -17,6 +17,7 @@ import {
   type KeyValueStorage,
   type OrchestrationConfig,
   type OrchestrationMode,
+  type OrchestrationRole,
   type OrchestrationStoreState,
 } from "./orchestrationPresets.logic.ts";
 
@@ -70,6 +71,16 @@ function unescapeXmlAttr(value: string): string {
 
 function formatRoleTarget(provider: string, model: string): string {
   return `${provider.trim()}/${model.trim()}`;
+}
+
+function isSameRoleTarget(
+  a: Pick<OrchestrationRole, "provider" | "model">,
+  b: Pick<OrchestrationRole, "provider" | "model">,
+): boolean {
+  return (
+    a.provider.trim().toLowerCase() === b.provider.trim().toLowerCase() &&
+    a.model.trim().toLowerCase() === b.model.trim().toLowerCase()
+  );
 }
 
 function matchesCurrentThread(
@@ -134,10 +145,8 @@ export function buildOrchestrationPolicyBody(
     config.executor.model,
     options?.runtime,
   );
-  const samePlannerAsCommander =
-    config.planner.provider.trim().toLowerCase() ===
-      config.commander.provider.trim().toLowerCase() &&
-    config.planner.model.trim().toLowerCase() === config.commander.model.trim().toLowerCase();
+  const samePlannerAsCommander = isSameRoleTarget(config.planner, config.commander);
+  const samePlannerAsExecutor = isSameRoleTarget(config.planner, config.executor);
 
   const lines: Array<string> = [
     `<t3_orchestration_policy mode="orchestrate"${presetAttr} max_parallel_workers="${maxWorkers}">`,
@@ -145,7 +154,9 @@ export function buildOrchestrationPolicyBody(
 
   if (alreadyOnExecutor) {
     lines.push(
-      `This thread is already running on the Executor model (${executorTarget}). Execute the task directly; only delegate complex architecture/planning to ${plannerTarget} when needed.`,
+      samePlannerAsExecutor
+        ? `This thread is already running on the Executor model (${executorTarget}). Handle planning and execution directly in this thread without delegating planning or execution.`
+        : `This thread is already running on the Executor model (${executorTarget}). Execute the task directly; only delegate complex architecture/planning to ${plannerTarget} when needed.`,
     );
   } else {
     lines.push(

@@ -102,6 +102,24 @@ describe("orchestrationPrompt.logic", () => {
       runtime: { currentInstanceId: "codex", currentModel: "gpt-5.3-codex" },
     });
     assert.ok(injected.includes("already running on the Executor model"));
+    assert.ok(
+      injected.includes("only delegate complex architecture/planning to gemini/gemini-2.5-pro when needed."),
+    );
+  });
+
+  it("omits planner delegation when already on executor and planner matches executor", () => {
+    const cfg = makeConfig({
+      planner: { provider: " CODEX ", model: "GPT-5.3-CODEX", label: "GPT-5.3 Codex" },
+    });
+    const injected = appendOrchestrationPolicyToPrompt("Implement feature X", cfg, {
+      runtime: { currentInstanceId: "codex", currentModel: "gpt-5.3-codex" },
+    });
+    assert.ok(
+      injected.includes(
+        "Handle planning and execution directly in this thread without delegating planning or execution.",
+      ),
+    );
+    assert.ok(!injected.includes("delegate complex architecture/planning"));
   });
 
   it("supports single_agent lock mode and preserves attachment-only bootstrap prompt on strip", () => {
