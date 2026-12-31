@@ -6,11 +6,11 @@ import {
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
-import { T, msg, useGT, useMessages } from "gt-react";
 import {
   CheckIcon,
   ChevronDownIcon,
   EyeIcon,
+  LanguagesIcon,
   PencilIcon,
   PlusIcon,
   WorkflowIcon,
@@ -26,13 +26,20 @@ import type { AppModelOption } from "~/modelSelection";
 import type { ProviderInstanceEntry } from "~/providerInstances";
 import { readProject, readProjects, readThreadShell } from "~/state/entities";
 
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
+import {
+  ORCHESTRATION_LOCALE_STORAGE_KEY,
+  ORCHESTRATION_MESSAGES,
+  loadOrchestrationLocale,
+  saveOrchestrationLocale,
+  toggleOrchestrationLocale,
+  type OrchestrationLocale,
+} from "./orchestrationI18n";
 import {
   MAX_CUSTOM_INSTRUCTIONS_LENGTH,
   ORCHESTRATION_STATE_STORAGE_KEY,
@@ -71,18 +78,14 @@ import {
   setActiveOrchestrationComposerInstanceId,
 } from "./orchestrationPrompt.logic";
 
-const ROLE_DEFS: ReadonlyArray<{ readonly key: OrchestrationRoleKey; readonly title: string }> = [
-  { key: "commander", title: msg("Lead") },
-  { key: "planner", title: msg("Plan") },
-  { key: "executor", title: msg("Build") },
-  { key: "reviewer", title: msg("Review") },
+const ROLE_KEYS: ReadonlyArray<OrchestrationRoleKey> = [
+  "commander",
+  "planner",
+  "executor",
+  "reviewer",
 ];
 
-const MODE_CHOICES: ReadonlyArray<{ readonly value: OrchestrationMode; readonly label: string }> = [
-  { value: "off", label: msg("Off") },
-  { value: "orchestrate", label: msg("Orchestrate") },
-  { value: "single_agent", label: msg("Single") },
-];
+const MODE_ORDER: ReadonlyArray<OrchestrationMode> = ["off", "orchestrate", "single_agent"];
 
 interface CatalogProviderOption {
   readonly provider: string;
@@ -114,11 +117,10 @@ export function OrchestrationPresetsControl(props: {
   readonly providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry>;
   readonly modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<AppModelOption>>;
 }) {
-  const gt = useGT();
-  const m = useMessages();
   const handleNewThread = useNewThreadHandler();
   const routeTarget = useThreadRouteTarget();
 
+  const [locale, setLocale] = useState<OrchestrationLocale>(() => loadOrchestrationLocale());
   const [storeLoad, setStoreLoad] = useState(() => loadOrchestrationStore());
   const [open, setOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<OrchestrationRoleKey | null>(null);
@@ -129,6 +131,8 @@ export function OrchestrationPresetsControl(props: {
   const [notice, setNotice] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+
+  const t = ORCHESTRATION_MESSAGES[locale];
 
   // Keep prompt injector aware of the live selected providerInstanceId.
   useEffect(() => {
@@ -142,6 +146,9 @@ export function OrchestrationPresetsControl(props: {
       if (event.key === null || event.key === ORCHESTRATION_STATE_STORAGE_KEY) {
         setStoreLoad(loadOrchestrationStore());
       }
+      if (event.key === null || event.key === ORCHESTRATION_LOCALE_STORAGE_KEY) {
+        setLocale(loadOrchestrationLocale());
+      }
     };
     window.addEventListener("storage", onStorage);
     return () => {
@@ -154,6 +161,12 @@ export function OrchestrationPresetsControl(props: {
     window.setTimeout(() => {
       setNotice((current) => (current === message ? null : current));
     }, 1800);
+  };
+
+  const handleToggleLocale = () => {
+    const next = toggleOrchestrationLocale(locale);
+    setLocale(next);
+    saveOrchestrationLocale(next);
   };
 
   // Resolve sensible default seed directly from T3 Code's live enabled providers.
@@ -281,7 +294,7 @@ export function OrchestrationPresetsControl(props: {
       return aliasToProviderKey.get(lower) ?? lower;
     };
 
-    for (const roleKey of ["commander", "planner", "executor", "reviewer"] as const) {
+    for (const roleKey of ROLE_KEYS) {
       const role = config[roleKey];
       const targetKey = resolveKey(role.provider);
       const resolvedProvider = provMap.get(targetKey)?.provider ?? role.provider;
@@ -337,7 +350,10 @@ export function OrchestrationPresetsControl(props: {
     const provider = String(props.selectedInstanceId);
     const label =
       activeOption?.name || `${activeEntry?.displayName ?? provider}/${props.selectedModel}`;
-    commitConfigPatch({ commander: { provider, model: props.selectedModel, label } }, gt`Synced`);
+    commitConfigPatch(
+      { commander: { provider, model: props.selectedModel, label } },
+      t.noticeSynced,
+    );
   };
 
   const commitRole = (
@@ -349,13 +365,13 @@ export function OrchestrationPresetsControl(props: {
     if (syncComposer && config.mode !== "off") {
       syncComposerToRole(next);
     }
-    commitConfigPatch({ [roleKey]: next }, gt`Saved`);
+    commitConfigPatch({ [roleKey]: next }, t.noticeSaved);
   };
 
   const commitCustomRole = (roleKey: OrchestrationRoleKey) => {
     const raw = customDraft.trim();
     if (!raw) {
-      setLocalError(gt`Enter a model ID.`);
+      setLocalError(t.errEnterModelId);
       return;
     }
     const knownProviders = new Set(providers.map((item) => item.provider.toLowerCase()));
@@ -414,14 +430,14 @@ export function OrchestrationPresetsControl(props: {
   const handleOpenWithCommander = async () => {
     const project = resolveActiveProject();
     if (!project) {
-      setLocalError(gt`No project selected.`);
+      setLocalError(t.errNoProject);
       return;
     }
     const opened = await handleNewThread(scopeProjectRef(project.environmentId, project.id), {
       replace: true,
     }).catch(() => null);
     if (!opened) {
-      setLocalError(gt`Failed to open a new thread.`);
+      setLocalError(t.errNewThreadFailed);
       return;
     }
     const entry = findLiveEntry(config.commander.provider);
@@ -439,15 +455,17 @@ export function OrchestrationPresetsControl(props: {
     config.mode === "orchestrate" && activePresetName
       ? activePresetName
       : config.mode === "single_agent"
-        ? gt`Single`
-        : gt`Orchestrate`;
+        ? t.triggerSingle
+        : t.triggerOrchestrate;
 
   const triggerTitle =
     config.mode === "orchestrate"
-      ? `Orchestration: ON (${config.commander.model} -> ${config.executor.model}, max ${config.maxParallelWorkers})`
+      ? locale === "zh"
+        ? `编排模式：已开启（${config.commander.model} → ${config.executor.model}，最多 ${config.maxParallelWorkers} 并行）`
+        : `Orchestration: ON (${config.commander.model} → ${config.executor.model}, max ${config.maxParallelWorkers})`
       : config.mode === "single_agent"
-        ? gt`Orchestration: Single-agent lock`
-        : gt`Orchestration: Off`;
+        ? t.triggerSingleTitle
+        : t.triggerOffTitle;
 
   const policyPreview = buildOrchestrationPolicyBody(config, {
     presetName: activePresetName,
@@ -462,7 +480,7 @@ export function OrchestrationPresetsControl(props: {
     if (!trimmed) return;
     const next = normalizeAvoidModels([...config.avoidModels, trimmed]);
     setAvoidModelDraft("");
-    commitConfigPatch({ avoidModels: next }, gt`Saved`);
+    commitConfigPatch({ avoidModels: next }, t.noticeSaved);
   };
 
   return (
@@ -475,6 +493,7 @@ export function OrchestrationPresetsControl(props: {
           setPresetErrorCode(null);
           setEditingRole(null);
           setStoreLoad(loadOrchestrationStore());
+          setLocale(loadOrchestrationLocale());
         }
       }}
     >
@@ -509,44 +528,55 @@ export function OrchestrationPresetsControl(props: {
           {/* Header & Mode Switch */}
           <div className="space-y-2 border-b border-border/60 px-3.5 py-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <WorkflowIcon
                   aria-hidden="true"
                   className="size-3.5 shrink-0 text-muted-foreground"
                 />
-                <span className="font-semibold text-sm text-foreground">
-                  <T>Orchestration</T>
-                </span>
+                <span className="font-semibold text-sm text-foreground">{t.headerTitle}</span>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  data-orchestration-lang-toggle="true"
+                  title={t.switchLangTitle}
+                  aria-label={t.switchLangTitle}
+                  onClick={handleToggleLocale}
+                  className="h-5 gap-1 px-1.5 text-2xs text-muted-foreground hover:text-foreground"
+                >
+                  <LanguagesIcon aria-hidden="true" className="size-3" />
+                  <span>{t.switchLangLabel}</span>
+                </Button>
                 {composerDiffersFromCommander ? (
                   <Button
                     type="button"
                     size="xs"
                     variant="ghost"
-                    title={gt`Sync Lead model to current composer model (${{ model: props.selectedModel }})`}
+                    title={t.syncLeadTitle(props.selectedModel)}
                     onClick={handleSyncCommanderFromComposer}
                   >
-                    <T>Sync Lead</T>
+                    {t.syncLead}
                   </Button>
                 ) : null}
                 {notice ? <span className="truncate text-2xs text-success">{notice}</span> : null}
               </div>
               <div
                 role="radiogroup"
-                aria-label={gt`Orchestration mode`}
+                aria-label={t.modeGroupLabel}
                 data-orchestration-mode-switch="true"
                 className="flex rounded-lg bg-input/40 p-0.5"
               >
-                {MODE_CHOICES.map((choice) => {
-                  const checked = config.mode === choice.value;
+                {MODE_ORDER.map((modeValue) => {
+                  const checked = config.mode === modeValue;
                   return (
                     <button
-                      key={choice.value}
+                      key={modeValue}
                       type="button"
                       role="radio"
                       aria-checked={checked}
                       onClick={() => {
                         if (checked) return;
-                        commitConfigPatch({ mode: choice.value }, m(choice.label));
+                        commitConfigPatch({ mode: modeValue }, t.modeLabels[modeValue]);
                       }}
                       className={cn(
                         "cursor-pointer rounded-md px-2 py-0.5 font-medium text-2xs whitespace-nowrap transition-colors",
@@ -555,7 +585,7 @@ export function OrchestrationPresetsControl(props: {
                           : "text-muted-foreground hover:text-foreground",
                       )}
                     >
-                      {m(choice.label)}
+                      {t.modeLabels[modeValue]}
                     </button>
                   );
                 })}
@@ -563,10 +593,10 @@ export function OrchestrationPresetsControl(props: {
             </div>
             <p className="text-2xs text-muted-foreground leading-snug">
               {config.mode === "orchestrate"
-                ? gt`Injects role routing and parallelism policy into outgoing turns (hidden from chat bubbles).`
+                ? t.modeDescOrchestrate
                 : config.mode === "single_agent"
-                  ? gt`Tells the agent to handle turns directly without spawning subagents.`
-                  : gt`Off: outgoing prompts are sent completely untouched.`}
+                  ? t.modeDescSingle
+                  : t.modeDescOff}
             </p>
           </div>
 
@@ -578,6 +608,7 @@ export function OrchestrationPresetsControl(props: {
 
           {/* Saved Presets */}
           <OrchestrationPresetsList
+            messages={t}
             config={config}
             state={storeLoad.state}
             readFailed={storeLoad.readFailed}
@@ -591,7 +622,7 @@ export function OrchestrationPresetsControl(props: {
                 setPresetErrorCode(result.errorCode);
                 return false;
               }
-              return persistState(result.state, gt`Preset saved`);
+              return persistState(result.state, t.noticePresetSaved);
             }}
             onApply={(preset: OrchestrationPreset) => {
               setEditingRole(null);
@@ -600,7 +631,7 @@ export function OrchestrationPresetsControl(props: {
                 setPresetErrorCode(result.errorCode);
                 return;
               }
-              if (persistState(result.state, gt`Applied`)) {
+              if (persistState(result.state, t.noticeApplied)) {
                 if (preset.snapshot.mode !== "off") {
                   syncComposerToRole(preset.snapshot.commander);
                 }
@@ -612,7 +643,7 @@ export function OrchestrationPresetsControl(props: {
                 setPresetErrorCode(result.errorCode);
                 return false;
               }
-              return persistState(result.state, gt`Renamed`);
+              return persistState(result.state, t.noticeRenamed);
             }}
             onUpdateFromConfig={(id) => {
               const result = updatePresetFromConfig(storeLoad.state, id, config);
@@ -620,7 +651,7 @@ export function OrchestrationPresetsControl(props: {
                 setPresetErrorCode(result.errorCode);
                 return;
               }
-              persistState(result.state, gt`Preset updated`);
+              persistState(result.state, t.noticePresetUpdated);
             }}
             onDelete={(id) => {
               const result = deletePreset(storeLoad.state, id);
@@ -628,14 +659,14 @@ export function OrchestrationPresetsControl(props: {
                 setPresetErrorCode(result.errorCode);
                 return;
               }
-              persistState(result.state, gt`Preset deleted`);
+              persistState(result.state, t.noticePresetDeleted);
             }}
             onExportJson={() => {
               const json = exportPresetsBundleJson(storeLoad.state);
               void navigator.clipboard
                 ?.writeText(json)
-                .then(() => flashNotice(gt`Copied JSON`))
-                .catch(() => setLocalError(gt`Failed to copy presets JSON.`));
+                .then(() => flashNotice(t.noticeCopiedJson))
+                .catch(() => setLocalError(t.errCopyJsonFailed));
             }}
             onImportJson={(rawJson) => {
               const result = importPresetsBundleJson(storeLoad.state, rawJson);
@@ -643,22 +674,17 @@ export function OrchestrationPresetsControl(props: {
                 setPresetErrorCode(result.errorCode);
                 return false;
               }
-              return persistState(
-                result.state,
-                gt`Imported ${{ count: result.importedCount }}`,
-              );
+              return persistState(result.state, t.noticeImported(result.importedCount));
             }}
           />
 
           {/* Parallel Workers */}
           <div className="space-y-1.5 border-b border-border/60 px-3.5 py-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium text-2xs text-foreground">
-                <T>Max parallel workers</T>
-              </span>
+              <span className="font-medium text-2xs text-foreground">{t.maxParallelWorkers}</span>
               <div
                 role="radiogroup"
-                aria-label={gt`Max parallel workers`}
+                aria-label={t.maxParallelWorkers}
                 data-orchestration-parallel-workers="true"
                 className="flex flex-wrap rounded-lg bg-input/40 p-0.5"
               >
@@ -674,7 +700,7 @@ export function OrchestrationPresetsControl(props: {
                         if (checked) return;
                         commitConfigPatch(
                           { maxParallelWorkers: value },
-                          value === 1 ? gt`Serial (1)` : gt`Max ${{ value }}`,
+                          value === 1 ? t.noticeSerial : t.noticeMaxWorkers(value),
                         );
                       }}
                       className={cn(
@@ -684,18 +710,19 @@ export function OrchestrationPresetsControl(props: {
                           : "text-muted-foreground hover:text-foreground",
                       )}
                     >
-                      {value === 1 ? gt`1 Serial` : String(value)}
+                      {value === 1 ? t.serialOne : String(value)}
                     </button>
                   );
                 })}
               </div>
             </div>
+            <p className="text-2xs text-muted-foreground leading-snug">{t.parallelHint}</p>
           </div>
 
           {/* Role Routing */}
           <div className="space-y-1.5 px-3.5 py-2.5">
-            {ROLE_DEFS.map(({ key, title: titleMessage }) => {
-              const title = m(titleMessage);
+            {ROLE_KEYS.map((key) => {
+              const title = t.roleLabels[key];
               if (key === "reviewer" && !config.reviewEnabled) return null;
               const role = config[key];
               const resolvedProvKey = providerKeyFor(role.provider);
@@ -749,7 +776,7 @@ export function OrchestrationPresetsControl(props: {
                         type="text"
                         autoFocus
                         value={customDraft}
-                        placeholder={gt`Model ID`}
+                        placeholder={t.modelIdPlaceholder}
                         onChange={(event) => setCustomDraft(event.target.value)}
                         onKeyDown={(event) => {
                           if (isImeComposingEvent(event)) return;
@@ -767,7 +794,7 @@ export function OrchestrationPresetsControl(props: {
                         type="button"
                         size="icon-xs"
                         variant="ghost"
-                        aria-label={gt`Confirm model ID`}
+                        aria-label={t.confirmModelId}
                         onClick={() => commitCustomRole(key)}
                       >
                         <CheckIcon className="size-3.5" />
@@ -776,7 +803,7 @@ export function OrchestrationPresetsControl(props: {
                         type="button"
                         size="icon-xs"
                         variant="ghost"
-                        aria-label={gt`Cancel`}
+                        aria-label={t.cancel}
                         onClick={() => {
                           setEditingRole(null);
                           setCustomDraft("");
@@ -821,8 +848,8 @@ export function OrchestrationPresetsControl(props: {
                         type="button"
                         size="icon-xs"
                         variant="ghost"
-                        aria-label={gt`Edit ${{ title }} model ID`}
-                        title={gt`Type custom model ID`}
+                        aria-label={t.editRoleModelAria(title)}
+                        title={t.editRoleModelTitle}
                         onClick={() => {
                           setEditingRole(key);
                           setCustomDraft(role.model);
@@ -841,23 +868,19 @@ export function OrchestrationPresetsControl(props: {
           {/* Post-execution Review Toggle */}
           <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3.5 py-2">
             <div className="min-w-0">
-              <span className="font-medium text-foreground">
-                <T>Post-execution review</T>
-              </span>
-              <p className="text-2xs text-muted-foreground">
-                <T>Run one read-only review pass on medium/large tasks before final delivery.</T>
-              </p>
+              <span className="font-medium text-foreground">{t.postReviewTitle}</span>
+              <p className="text-2xs text-muted-foreground">{t.postReviewDesc}</p>
             </div>
             <Switch
               size="sm"
               checked={config.reviewEnabled}
-              aria-label={gt`Post-execution review`}
+              aria-label={t.postReviewTitle}
               onCheckedChange={(checked) => {
                 if (!checked && editingRole === "reviewer") {
                   setEditingRole(null);
                   setCustomDraft("");
                 }
-                commitConfigPatch({ reviewEnabled: checked }, gt`Saved`);
+                commitConfigPatch({ reviewEnabled: checked }, t.noticeSaved);
               }}
             />
           </div>
@@ -867,11 +890,11 @@ export function OrchestrationPresetsControl(props: {
             <div className="space-y-2.5 border-t border-border/60 bg-muted/20 px-3.5 py-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-2xs text-muted-foreground">
-                  <T>Lead shell threshold</T>
+                  {t.shellThreshold}
                 </span>
                 <div
                   role="radiogroup"
-                  aria-label={gt`Lead shell threshold`}
+                  aria-label={t.shellThreshold}
                   className="flex rounded-lg bg-input/40 p-0.5"
                 >
                   {SHELL_THRESHOLD_CHOICES.map((value) => {
@@ -884,7 +907,7 @@ export function OrchestrationPresetsControl(props: {
                         aria-checked={checked}
                         onClick={() => {
                           if (checked) return;
-                          commitConfigPatch({ maxDirectShellCommands: value }, gt`Saved`);
+                          commitConfigPatch({ maxDirectShellCommands: value }, t.noticeSaved);
                         }}
                         className={cn(
                           "cursor-pointer rounded-md px-2 py-0.5 font-medium text-2xs transition-colors",
@@ -902,28 +925,24 @@ export function OrchestrationPresetsControl(props: {
 
               <div className="grid grid-cols-2 gap-x-4 gap-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-2xs text-foreground/85">
-                    <T>Routing receipt</T>
-                  </span>
+                  <span className="truncate text-2xs text-foreground/85">{t.routingReceipt}</span>
                   <Switch
                     size="sm"
                     checked={config.visibleReceipt}
-                    aria-label={gt`Routing receipt`}
+                    aria-label={t.routingReceipt}
                     onCheckedChange={(checked) =>
-                      commitConfigPatch({ visibleReceipt: checked }, gt`Saved`)
+                      commitConfigPatch({ visibleReceipt: checked }, t.noticeSaved)
                     }
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-2xs text-foreground/85">
-                    <T>Avoid direct SSH</T>
-                  </span>
+                  <span className="truncate text-2xs text-foreground/85">{t.avoidDirectSsh}</span>
                   <Switch
                     size="sm"
                     checked={config.blockDirectSsh}
-                    aria-label={gt`Avoid direct SSH`}
+                    aria-label={t.avoidDirectSsh}
                     onCheckedChange={(checked) =>
-                      commitConfigPatch({ blockDirectSsh: checked }, gt`Saved`)
+                      commitConfigPatch({ blockDirectSsh: checked }, t.noticeSaved)
                     }
                   />
                 </div>
@@ -932,13 +951,13 @@ export function OrchestrationPresetsControl(props: {
               {/* Avoid / Do-not-delegate models */}
               <div className="space-y-1.5">
                 <span className="font-medium text-2xs text-muted-foreground">
-                  <T>Avoid auto-delegating to models</T>
+                  {t.avoidModelsTitle}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <Input
                     size="compact"
                     value={avoidModelDraft}
-                    placeholder={gt`e.g. claude-opus or provider/model`}
+                    placeholder={t.avoidModelsPlaceholder}
                     onChange={(event) => setAvoidModelDraft(event.target.value)}
                     onKeyDown={(event) => {
                       if (isImeComposingEvent(event)) return;
@@ -949,7 +968,7 @@ export function OrchestrationPresetsControl(props: {
                     }}
                   />
                   <Button type="button" size="xs" variant="outline" onClick={handleAddAvoidModel}>
-                    <T>Add</T>
+                    {t.add}
                   </Button>
                 </div>
                 {config.avoidModels.length > 0 ? (
@@ -962,14 +981,14 @@ export function OrchestrationPresetsControl(props: {
                         <span>{entry}</span>
                         <button
                           type="button"
-                          aria-label={gt`Remove ${{ entry }}`}
+                          aria-label={t.removeEntryAria(entry)}
                           className="cursor-pointer text-muted-foreground hover:text-foreground"
                           onClick={() =>
                             commitConfigPatch(
                               {
                                 avoidModels: config.avoidModels.filter((item) => item !== entry),
                               },
-                              gt`Removed`,
+                              t.noticeRemoved,
                             )
                           }
                         >
@@ -984,13 +1003,13 @@ export function OrchestrationPresetsControl(props: {
               {/* Custom routing note */}
               <div className="space-y-1">
                 <span className="font-medium text-2xs text-muted-foreground">
-                  <T>Extra routing note (optional)</T>
+                  {t.extraNoteTitle}
                 </span>
                 <Input
                   size="compact"
                   maxLength={MAX_CUSTOM_INSTRUCTIONS_LENGTH}
                   value={config.customInstructions}
-                  placeholder={gt`e.g. Always run unit tests before handing back`}
+                  placeholder={t.extraNotePlaceholder}
                   onChange={(event) =>
                     commitConfigPatch({
                       customInstructions: normalizeCustomInstructions(event.target.value),
@@ -1004,17 +1023,13 @@ export function OrchestrationPresetsControl(props: {
           {/* Collapsible Policy Preview */}
           {showPreview ? (
             <div className="space-y-1.5 border-t border-border/60 bg-muted/20 px-3.5 py-2.5">
-              <span className="font-medium text-2xs text-muted-foreground">
-                <T>Injected policy preview</T>
-              </span>
+              <span className="font-medium text-2xs text-muted-foreground">{t.previewTitle}</span>
               {policyPreview ? (
                 <pre className="max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/60 bg-background/70 p-2 font-mono text-[11px] leading-relaxed text-foreground/90">
                   {policyPreview}
                 </pre>
               ) : (
-                <p className="text-2xs text-muted-foreground">
-                  <T>Mode is Off — nothing will be injected into outgoing prompts.</T>
-                </p>
+                <p className="text-2xs text-muted-foreground">{t.previewOffHint}</p>
               )}
             </div>
           ) : null}
@@ -1028,7 +1043,7 @@ export function OrchestrationPresetsControl(props: {
                 variant={showAdvanced ? "secondary" : "ghost"}
                 onClick={() => setShowAdvanced((prev) => !prev)}
               >
-                <T>Rules</T>
+                <span>{t.rulesButton}</span>
                 <ChevronDownIcon
                   className={cn("size-3 transition-transform", showAdvanced && "rotate-180")}
                 />
@@ -1040,7 +1055,7 @@ export function OrchestrationPresetsControl(props: {
                 onClick={() => setShowPreview((prev) => !prev)}
               >
                 <EyeIcon className="size-3" />
-                <T>Preview</T>
+                <span>{t.previewButton}</span>
               </Button>
             </div>
             <Button
@@ -1050,7 +1065,7 @@ export function OrchestrationPresetsControl(props: {
               onClick={() => void handleOpenWithCommander()}
             >
               <PlusIcon className="size-3" />
-              <T>New thread as Lead</T>
+              <span>{t.newThreadAsLead}</span>
             </Button>
           </div>
         </div>

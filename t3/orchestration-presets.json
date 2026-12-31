@@ -24,7 +24,7 @@
   "install": {
     "type": "github-release",
     "url": "https://github.com/chuichui6/t3-orchestration-presets/releases/download/v0.1.0/orchestration-presets-v0.1.0.tar.gz",
-    "sha256": "54942c5f775b9752b11114789c3b80e73ff67e57092573b6c9ebbe7a288787ae"
+    "sha256": "a5d20198c7aa430ca917d709b12d41ee1767a99f209ff2baddadd52888466226"
   },
   "highlights": [
     "100% pure frontend: zero companion daemon, zero backend fork, works out of the box",

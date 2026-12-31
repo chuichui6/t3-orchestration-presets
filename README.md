@@ -22,6 +22,7 @@ Official T3 Code already lets agents delegate tasks across providers (`delegate_
 - **Clean Chat Bubbles & Live Preview**:
   - Injected policy blocks are automatically stripped from rendered chat bubbles, message copy, prompt links, and Up-arrow history / turn rewind.
   - Click **Preview** in the panel footer anytime to inspect the exact policy text before sending.
+- **Built-in English / 中文 Toggle**: Auto-detects browser/T3 Code language and lets you switch between English and Simplified Chinese in one click right inside the panel header.
 
 ---
 

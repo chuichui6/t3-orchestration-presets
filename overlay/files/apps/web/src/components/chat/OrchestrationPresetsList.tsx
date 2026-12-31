@@ -1,4 +1,3 @@
-import { T, useGT } from "gt-react";
 import {
   CheckIcon,
   DownloadIcon,
@@ -17,6 +16,7 @@ import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import type { OrchestrationMessages } from "./orchestrationI18n";
 import {
   MAX_PRESETS,
   MAX_PRESET_NAME_LENGTH,
@@ -29,6 +29,7 @@ import {
 } from "./orchestrationPresets.logic";
 
 export interface OrchestrationPresetsListProps {
+  readonly messages: OrchestrationMessages;
   readonly config: OrchestrationConfig;
   readonly state: OrchestrationStoreState;
   readonly readFailed?: boolean;
@@ -52,7 +53,7 @@ export function isImeComposingEvent(
 }
 
 export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
-  const gt = useGT();
+  const t = props.messages;
   const [creating, setCreating] = useState(false);
   const [createDraft, setCreateDraft] = useState("");
   const [importing, setImporting] = useState(false);
@@ -64,37 +65,10 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
 
   const readFailed = props.readFailed === true;
 
-  const warningText =
-    props.warningCode === "storage_read_failed"
-      ? gt`Could not read local preset storage; writes are paused to avoid overwriting saved data.`
-      : props.warningCode === "storage_corrupted"
-        ? gt`Saved preset data was corrupted and ignored.`
-        : props.warningCode === "storage_invalid_version"
-          ? gt`Saved preset format or version was unsupported and ignored.`
-          : props.warningCode === "entries_dropped"
-            ? gt`Skipped ${{ count: props.droppedCount }} invalid preset entries.`
-            : null;
-
-  const errorText =
-    props.errorCode === "empty_name"
-      ? gt`Preset name cannot be empty.`
-      : props.errorCode === "name_too_long"
-        ? gt`Preset name can be at most ${{ max: MAX_PRESET_NAME_LENGTH }} characters.`
-        : props.errorCode === "duplicate_name"
-          ? gt`A preset with that name already exists.`
-          : props.errorCode === "max_presets_reached"
-            ? gt`You can save up to ${{ max: MAX_PRESETS }} presets.`
-            : props.errorCode === "preset_not_found"
-              ? gt`Preset not found.`
-              : props.errorCode === "invalid_import"
-                ? gt`Invalid preset JSON or no new presets to import.`
-                : props.errorCode === "storage_read_failed"
-                  ? gt`Local preset storage could not be read; write blocked.`
-                  : props.errorCode === "storage_unavailable"
-                    ? gt`Local storage is unavailable in this environment.`
-                    : props.errorCode === "storage_write_failed"
-                      ? gt`Failed to save presets: local storage is full or unavailable.`
-                      : null;
+  const warningText = props.warningCode ? t.warnings[props.warningCode](props.droppedCount) : null;
+  const errorText = props.errorCode
+    ? t.errors[props.errorCode](MAX_PRESETS, MAX_PRESET_NAME_LENGTH)
+    : null;
 
   const resetForms = () => {
     setCreating(false);
@@ -138,9 +112,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
     <div className="space-y-2 border-b border-border/60 px-3.5 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="font-medium text-2xs text-muted-foreground">
-            <T>Presets</T>
-          </span>
+          <span className="font-medium text-2xs text-muted-foreground">{t.presetsTitle}</span>
           {presets.length > 0 ? (
             <Badge size="sm" variant="secondary">
               {presets.length}
@@ -153,8 +125,8 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
               type="button"
               size="icon-xs"
               variant="ghost"
-              title={gt`Copy presets JSON`}
-              aria-label={gt`Copy presets JSON`}
+              title={t.copyPresetsJson}
+              aria-label={t.copyPresetsJson}
               onClick={props.onExportJson}
             >
               <DownloadIcon className="size-3" />
@@ -165,8 +137,8 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
             size="icon-xs"
             variant={importing ? "secondary" : "ghost"}
             disabled={readFailed}
-            title={gt`Import presets JSON`}
-            aria-label={gt`Import presets JSON`}
+            title={t.importPresetsJson}
+            aria-label={t.importPresetsJson}
             onClick={() => {
               if (importing) {
                 setImporting(false);
@@ -206,7 +178,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
             }}
           >
             <PlusIcon className="size-3" />
-            <T>Save Current</T>
+            <span>{t.saveCurrent}</span>
           </Button>
         </div>
       </div>
@@ -240,8 +212,8 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
               maxLength={MAX_PRESET_NAME_LENGTH}
               value={createDraft}
               disabled={readFailed}
-              aria-label={gt`New preset name`}
-              placeholder={gt`Preset name (e.g. Plan + Fast Build)`}
+              aria-label={t.newPresetNameLabel}
+              placeholder={t.newPresetNamePlaceholder}
               data-orchestration-preset-name-input="true"
               onChange={(event) => {
                 setCreateDraft(event.target.value);
@@ -267,13 +239,13 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
               data-orchestration-preset-save-new="true"
               onClick={submitCreate}
             >
-              <T>Save</T>
+              {t.save}
             </Button>
             <Button
               type="button"
               size="icon-xs"
               variant="ghost"
-              aria-label={gt`Cancel new preset`}
+              aria-label={t.cancelNewPreset}
               onClick={() => {
                 setCreating(false);
                 setCreateDraft("");
@@ -283,9 +255,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
               <XIcon className="size-3.5" />
             </Button>
           </div>
-          <p className="text-2xs text-muted-foreground">
-            <T>Snapshots mode, roles, parallelism, review, and routing rules locally.</T>
-          </p>
+          <p className="text-2xs text-muted-foreground">{t.snapshotHint}</p>
         </div>
       ) : null}
 
@@ -296,8 +266,8 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
             autoFocus
             value={importDraft}
             disabled={readFailed}
-            aria-label={gt`Import presets JSON`}
-            placeholder={gt`Paste exported t3-orchestration-presets JSON...`}
+            aria-label={t.importPresetsJson}
+            placeholder={t.importPlaceholder}
             onChange={(event) => {
               setImportDraft(event.target.value);
               if (props.errorCode) props.onClearError();
@@ -315,10 +285,10 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                 props.onClearError();
               }}
             >
-              <T>Cancel</T>
+              {t.cancel}
             </Button>
             <Button type="button" size="xs" disabled={readFailed} onClick={submitImport}>
-              <T>Import</T>
+              {t.importAction}
             </Button>
           </div>
         </div>
@@ -329,12 +299,8 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
           data-orchestration-preset-empty="true"
           className="rounded-lg border border-dashed border-border/70 bg-muted/15 px-3 py-2.5 text-center"
         >
-          <p className="font-medium text-2xs text-foreground/85">
-            <T>No saved presets yet</T>
-          </p>
-          <p className="mt-0.5 text-2xs text-muted-foreground">
-            <T>Configure roles below and click Save Current to switch setups in one click.</T>
-          </p>
+          <p className="font-medium text-2xs text-foreground/85">{t.noPresetsTitle}</p>
+          <p className="mt-0.5 text-2xs text-muted-foreground">{t.noPresetsHint}</p>
         </div>
       ) : (
         <div className="max-h-40 space-y-1 overflow-y-auto pr-0.5">
@@ -345,10 +311,10 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
             const isConfirmingDelete = confirmDeleteId === preset.id;
             const summary =
               preset.snapshot.mode === "orchestrate"
-                ? `${preset.snapshot.commander.model} -> ${preset.snapshot.executor.model} · x${preset.snapshot.maxParallelWorkers}`
+                ? `${preset.snapshot.commander.model} → ${preset.snapshot.executor.model} · ×${preset.snapshot.maxParallelWorkers}`
                 : preset.snapshot.mode === "single_agent"
-                  ? gt`Single-agent lock · ${preset.snapshot.commander.model}`
-                  : gt`Off · ${preset.snapshot.commander.model}`;
+                  ? t.presetSummarySingle(preset.snapshot.commander.model)
+                  : t.presetSummaryOff(preset.snapshot.commander.model);
 
             return (
               <div
@@ -372,7 +338,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                       maxLength={MAX_PRESET_NAME_LENGTH}
                       value={renameDraft}
                       disabled={readFailed}
-                      aria-label={gt`Rename preset`}
+                      aria-label={t.renamePresetLabel}
                       data-orchestration-preset-rename-input="true"
                       onChange={(event) => {
                         setRenameDraft(event.target.value);
@@ -396,7 +362,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                       size="icon-xs"
                       variant="ghost"
                       disabled={readFailed}
-                      aria-label={gt`Confirm rename`}
+                      aria-label={t.confirmRename}
                       onClick={() => submitRename(preset.id)}
                     >
                       <CheckIcon className="size-3.5" />
@@ -405,7 +371,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                       type="button"
                       size="icon-xs"
                       variant="ghost"
-                      aria-label={gt`Cancel rename`}
+                      aria-label={t.cancelRename}
                       onClick={() => {
                         setRenamingId(null);
                         setRenameDraft("");
@@ -418,7 +384,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                 ) : isConfirmingUpdate ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="min-w-0 truncate text-2xs text-foreground">
-                      {gt`Overwrite "${{ name: preset.name }}"?`}
+                      {t.confirmOverwrite(preset.name)}
                     </span>
                     <div className="flex shrink-0 items-center gap-1">
                       <Button
@@ -427,7 +393,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                         variant="ghost"
                         onClick={() => setConfirmUpdateId(null)}
                       >
-                        <T>Cancel</T>
+                        {t.cancel}
                       </Button>
                       <Button
                         type="button"
@@ -440,14 +406,14 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                           props.onUpdateFromConfig(preset.id);
                         }}
                       >
-                        <T>Update</T>
+                        {t.updateAction}
                       </Button>
                     </div>
                   </div>
                 ) : isConfirmingDelete ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="min-w-0 truncate text-2xs text-foreground">
-                      {gt`Delete "${{ name: preset.name }}"?`}
+                      {t.confirmDelete(preset.name)}
                     </span>
                     <div className="flex shrink-0 items-center gap-1">
                       <Button
@@ -456,7 +422,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                         variant="ghost"
                         onClick={() => setConfirmDeleteId(null)}
                       >
-                        <T>Cancel</T>
+                        {t.cancel}
                       </Button>
                       <Button
                         type="button"
@@ -470,7 +436,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                           props.onDelete(preset.id);
                         }}
                       >
-                        <T>Delete</T>
+                        {t.deleteAction}
                       </Button>
                     </div>
                   </div>
@@ -479,7 +445,7 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                     <button
                       type="button"
                       data-orchestration-preset-apply="true"
-                      aria-label={gt`Apply preset "${{ name: preset.name }}"`}
+                      aria-label={t.applyPresetAria(preset.name)}
                       onClick={() => {
                         resetForms();
                         props.onApply(preset);
@@ -493,11 +459,11 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                         {status === "applied" ? (
                           <Badge size="sm" variant="success">
                             <CheckIcon aria-hidden="true" className="size-2.5" />
-                            <T>Active</T>
+                            <span>{t.statusActive}</span>
                           </Badge>
                         ) : status === "modified" ? (
                           <Badge size="sm" variant="warning">
-                            <T>Modified</T>
+                            <span>{t.statusModified}</span>
                           </Badge>
                         ) : null}
                       </div>
@@ -511,8 +477,8 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                         size="icon-xs"
                         variant="ghost"
                         disabled={readFailed || status === "applied"}
-                        aria-label={gt`Update preset ${{ name: preset.name }}`}
-                        title={gt`Update from current settings`}
+                        aria-label={t.updatePresetAria(preset.name)}
+                        title={t.updatePresetTitle}
                         data-orchestration-preset-update="true"
                         onClick={() => {
                           setCreating(false);
@@ -530,8 +496,8 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                         size="icon-xs"
                         variant="ghost"
                         disabled={readFailed}
-                        aria-label={gt`Rename preset ${{ name: preset.name }}`}
-                        title={gt`Rename`}
+                        aria-label={t.renamePresetAria(preset.name)}
+                        title={t.renamePresetTitle}
                         data-orchestration-preset-rename="true"
                         onClick={() => {
                           setCreating(false);
@@ -550,8 +516,8 @@ export function OrchestrationPresetsList(props: OrchestrationPresetsListProps) {
                         size="icon-xs"
                         variant="ghost-destructive"
                         disabled={readFailed}
-                        aria-label={gt`Delete preset ${{ name: preset.name }}`}
-                        title={gt`Delete`}
+                        aria-label={t.deletePresetAria(preset.name)}
+                        title={t.deletePresetTitle}
                         data-orchestration-preset-delete="true"
                         onClick={() => {
                           setCreating(false);
